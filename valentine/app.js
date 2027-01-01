@@ -10,12 +10,14 @@
   var MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
   var SLOT_TH = { "Before 8:00": "ก่อน 8:00", "After 18:00": "หลัง 18:00" };
 
+  var FLOWER = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="8" cy="3.6" r="2.7"/><circle cx="12.2" cy="6.6" r="2.7"/><circle cx="10.6" cy="11.5" r="2.7"/><circle cx="5.4" cy="11.5" r="2.7"/><circle cx="3.8" cy="6.6" r="2.7"/><circle cx="8" cy="8" r="1.5" fill="#6B4E4F"/></svg>';
+
   var $ = function (id) { return document.getElementById(id); };
   var data = null;      // what the tracker sent
   var areas = null;     // province > district > sub-district
   var flatAreas = null;
   var editing = null;   // the order being changed, or null for a new one
-  var pick = {};        // design, date, time, card
+  var pick = {};        // design, date, time
   var newAddress = true;
   var requestId = "";
   var sending = false;
@@ -79,10 +81,9 @@
     province: function () { return !newAddress || $("province").value ? "" : "กรุณาเลือกจังหวัด"; },
     district: function () { return !newAddress || $("district").value ? "" : "กรุณาเลือก" + words().district; },
     subdistrict: function () { return !newAddress || $("subdistrict").value ? "" : "กรุณาเลือก" + words().sub; },
-    card: function () { return pick.card ? "" : "กรุณาเลือก"; },
     note: function () { return pick.design === CUSTOM && !$("note").value.trim() ? "กรุณาบอกรายละเอียดช่อที่ตกลงกับแอดมินไว้" : ""; },
   };
-  var ORDER = ["design", "date", "time", "receiver", "mobile", "address", "province", "district", "subdistrict", "card", "note"];
+  var ORDER = ["design", "date", "time", "receiver", "mobile", "address", "province", "district", "subdistrict", "note"];
   function field(name) { return document.querySelector('[data-field="' + name + '"]'); }
   function check(name, message) {
     var msg = message || checks[name](), f = field(name);
@@ -121,15 +122,17 @@
     if (editing && pick.design !== CUSTOM && !list.some(function (d) { return d.label === pick.design; })) {
       list.unshift({ label: pick.design, name: designName(pick.design), price: "", photo: "" });
     }
-    list.concat([{ label: CUSTOM, name: "ออกแบบเอง", sub: "ตามที่ตกลงกับแอดมิน" }]).forEach(function (d) {
-      var b = el("button", "design"), pic = el("div", "pic", "✿"), text = el("div", "text", d.name);
+    list.concat([{ label: CUSTOM, name: "ออกแบบเอง", sub: "ตามที่คุยในแชต" }]).forEach(function (d) {
+      var b = el("button", "design"), pic = el("div", "pic"), text = el("div", "text", d.name);
       b.type = "button";
+      pic.innerHTML = FLOWER;
       if (d.photo) {
         var img = el("img");
         img.alt = "";
         img.loading = "lazy";
-        img.onload = function () { pic.textContent = ""; pic.appendChild(img); };
+        img.onerror = function () { img.remove(); };
         img.src = d.photo;
+        pic.appendChild(img);
       }
       var sub = d.sub || (Number(d.price) ? "฿" + Number(d.price).toLocaleString("en-US") : "");
       if (sub) text.appendChild(el("small", "", sub));
@@ -290,8 +293,8 @@
   function openForm(order) {
     editing = order;
     requestId = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
-    var v = Object.assign({ design: "", date: "", time: "", receiver: "", mobile: "", address: "", card: "", note: "" }, order, (order && order.pending) || {});
-    pick = { design: v.design, date: v.date, time: data.slots.indexOf(v.time) < 0 ? "" : v.time, card: v.card };
+    var v = Object.assign({ design: "", date: "", time: "", receiver: "", mobile: "", address: "", note: "" }, order, (order && order.pending) || {});
+    pick = { design: v.design, date: v.date, time: data.slots.indexOf(v.time) < 0 ? "" : v.time };
     $("receiver").value = v.receiver;
     $("mobile").value = pretty(v.mobile);
     $("note").value = v.note;
@@ -304,7 +307,6 @@
     showDesigns();
     chips("dateChips", "date", days(), function (d) { return weekday(d) + " " + parts(d)[2] + " ก.พ."; }, function (d) { return d <= data.today; });
     chips("timeChips", "time", data.slots, slotText);
-    chips("cardChips", "card", ["Yes", "No"], function (x) { return x === "Yes" ? "ต้องการ" : "ไม่ต้องการ"; });
     $("backBtn").hidden = !data.orders.length;
     screen("form");
   }
@@ -314,12 +316,12 @@
     return {
       action: "save", request: requestId, form: editing ? editing.form : "", design: pick.design, date: pick.date, time: pick.time,
       receiver: $("receiver").value.trim(), mobile: digits($("mobile").value), address: fullAddress(),
-      sameAddress: newAddress ? "no" : "yes", card: pick.card, note: $("note").value.trim(),
+      sameAddress: newAddress ? "no" : "yes", note: $("note").value.trim(),
     };
   }
   function rowsOf(d) {
     var rows = [["ช่อดอกไม้", designName(d.design)], ["วันที่จัดส่ง", thaiDate(d.date)], ["ช่วงเวลา", slotText(d.time)], ["ผู้รับ", d.receiver],
-      ["เบอร์มือถือ", pretty(d.mobile)], ["สถานที่จัดส่ง", d.address], ["การ์ด", d.card === "Yes" ? "ต้องการ" : "ไม่ต้องการ"]];
+      ["เบอร์มือถือ", pretty(d.mobile)], ["สถานที่จัดส่ง", d.address]];
     if (d.note) rows.push(["หมายเหตุ", d.note]);
     return rows;
   }
@@ -406,8 +408,8 @@
       slots: ["Before 8:00", "8:00-10:00", "10:00-12:00", "12:00-14:00", "14:00-16:00", "16:00-18:00", "After 18:00"],
       designs: [{ label: "F01 | ตัวอย่างช่อ 1", name: "ตัวอย่างช่อ 1", price: 1990 }, { label: "F02 | ตัวอย่างช่อ 2", name: "ตัวอย่างช่อ 2", price: 2990 }, { label: "C01 | ตัวอย่างดอกไม้ประดิษฐ์", name: "ตัวอย่างดอกไม้ประดิษฐ์", price: 1590 }],
       orders: /[?&]orders/.test(location.search) ? [
-        { form: "FORM-001", orderId: "VD27-001", matched: true, editable: true, pending: null, cancelled: false, design: "F01 | ตัวอย่างช่อ 1", date: "2027-02-14", time: "8:00-10:00", receiver: "คุณตัวอย่าง", mobile: "0812345678", address: "99/1 ถนนสุขุมวิท แขวงคลองเตย เขตคลองเตย กรุงเทพมหานคร 10110", card: "Yes", note: "" },
-        { form: "FORM-002", orderId: "", matched: false, editable: true, pending: null, cancelled: false, design: "Customized", date: "2027-02-13", time: "After 18:00", receiver: "คุณทดสอบ", mobile: "0898765432", address: "1 ถนนพระราม 4 แขวงสีลม เขตบางรัก กรุงเทพมหานคร 10500", card: "No", note: "กุหลาบขาว 20 ดอก" }] : [],
+        { form: "FORM-001", orderId: "VD27-001", matched: true, editable: true, pending: null, cancelled: false, design: "F01 | ตัวอย่างช่อ 1", date: "2027-02-14", time: "8:00-10:00", receiver: "คุณตัวอย่าง", mobile: "0812345678", address: "99/1 ถนนสุขุมวิท แขวงคลองเตย เขตคลองเตย กรุงเทพมหานคร 10110", note: "" },
+        { form: "FORM-002", orderId: "", matched: false, editable: true, pending: null, cancelled: false, design: "Customized", date: "2027-02-13", time: "After 18:00", receiver: "คุณทดสอบ", mobile: "0898765432", address: "1 ถนนพระราม 4 แขวงสีลม เขตบางรัก กรุงเทพมหานคร 10500", note: "กุหลาบขาว 20 ดอก" }] : [],
     };
     return new Promise(function (ok) { setTimeout(function () { ok(p.action === "load" ? sample : { ok: true, result: p.form ? "changed" : "received" }); }, 250); });
   }
