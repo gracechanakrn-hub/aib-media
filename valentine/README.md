@@ -7,5 +7,6 @@ and can reopen the same link to change them. It reads and writes the AIB Monthly
 - `config.js`: LIFF ID and web app address. While either is empty the page runs in demo mode and saves nothing.
 - `?orders` in demo mode shows sample orders.
 - `thai_address.json`: from the `thai-address-database` package (ISC licence).
+- `fonts/`: Prompt, served from here so it does not depend on Google Fonts (SIL Open Font License).
 
 No customer data is stored here.
